@@ -1,0 +1,248 @@
+<div class="dashboard-container">
+  <div class="header">
+    <div class="header-content">
+      <h1>Student Dashboard</h1>
+      <button class="btn-logout" (click)="logout()">Logout</button>
+    </div>
+  </div>
+
+  <div class="tabs">
+    <button [class.active]="activeTab === 'home'" (click)="setActiveTab('home')">Home</button>
+    <button [class.active]="activeTab === 'tests'" (click)="setActiveTab('tests')">Tests</button>
+    <button [class.active]="activeTab === 'coding'" (click)="setActiveTab('coding')">Practice Coding</button>
+    <button [class.active]="activeTab === 'notes'" (click)="setActiveTab('notes')">Notes</button>
+    <button [class.active]="activeTab === 'assignments'" (click)="setActiveTab('assignments')">Assignments</button>
+    <button [class.active]="activeTab === 'leaderboard'" (click)="setActiveTab('leaderboard')">Leaderboard</button>
+  </div>
+
+  <div class="content">
+    <!-- Home Tab -->
+    <div *ngIf="activeTab === 'home' && profile" class="tab-content">
+      <div class="profile-card">
+        <img [src]="profile.profilePic || 'https://via.placeholder.com/150'" alt="Profile" class="profile-pic" />
+        <h2>{{ profile.name }}</h2>
+        <p><strong>Roll No:</strong> {{ profile.rollNo }}</p>
+        <p><strong>Batch:</strong> {{ profile.batch?.name || 'N/A' }}</p>
+        <p><strong>College:</strong> {{ profile.college?.name || 'N/A' }}</p>
+        <p><strong>Email:</strong> {{ profile.email }}</p>
+        <button class="btn-primary">Edit Profile</button>
+        <button class="btn-secondary">View My Reports</button>
+      </div>
+
+      <div class="stats-grid">
+        <div class="stat-card">
+          <h3>{{ profile.stats?.testsAttempted || 0 }}</h3>
+          <p>Tests Attempted</p>
+        </div>
+        <div class="stat-card">
+          <h3>{{ profile.stats?.assignmentsSubmitted || 0 }}</h3>
+          <p>Assignments Submitted</p>
+        </div>
+        <div class="stat-card">
+          <h3>{{ profile.stats?.codingProblemsSolved || 0 }}</h3>
+          <p>Problems Solved</p>
+        </div>
+        <div class="stat-card">
+          <h3>{{ profile.stats?.averageScore || 0 }}%</h3>
+          <p>Average Score</p>
+        </div>
+      </div>
+
+      <div class="quick-actions">
+        <h3>Quick Actions</h3>
+        <div class="action-grid">
+          <div class="action-card" (click)="setActiveTab('tests')">
+            <h4>📝 Upcoming Tests</h4>
+            <p>View and attempt tests</p>
+          </div>
+          <div class="action-card" (click)="setActiveTab('coding')">
+            <h4>💻 Practice Coding</h4>
+            <p>Solve coding problems</p>
+          </div>
+          <div class="action-card" (click)="setActiveTab('notes')">
+            <h4>📚 Notes</h4>
+            <p>Access study materials</p>
+          </div>
+          <div class="action-card" (click)="setActiveTab('assignments')">
+            <h4>📋 Assignments</h4>
+            <p>Submit assignments</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Tests Tab -->
+    <div *ngIf="activeTab === 'tests'" class="tab-content">
+      <h2>Upcoming Tests</h2>
+      <div class="table-container">
+        <table>
+          <thead>
+            <tr>
+              <th>Title</th>
+              <th>Subject</th>
+              <th>Scheduled</th>
+              <th>Duration</th>
+              <th>Marks</th>
+              <th>Attempts</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let test of tests">
+              <td>{{ test.title }}</td>
+              <td>{{ test.subject }}</td>
+              <td>{{ test.scheduledAt | date:'short' }}</td>
+              <td>{{ test.duration }} mins</td>
+              <td>{{ test.totalMarks }}</td>
+              <td>{{ test.attempts }}/{{ test.allowedAttempts }}</td>
+              <td>
+                <button class="btn-primary" (click)="startTest(test._id)" 
+                  [disabled]="test.attempts >= test.allowedAttempts">
+                  Start Test
+                </button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Coding Practice Tab -->
+    <div *ngIf="activeTab === 'coding'" class="tab-content">
+      <div *ngIf="!selectedProblem">
+        <h2>Coding Problems</h2>
+        <div class="problem-grid">
+          <div *ngFor="let problem of codingProblems" class="problem-card" (click)="viewProblem(problem)">
+            <div class="problem-header">
+              <h3>{{ problem.title }}</h3>
+              <span [class]="'difficulty-' + problem.difficulty">{{ problem.difficulty }}</span>
+            </div>
+            <p class="problem-topic">{{ problem.topic }}</p>
+            <div class="problem-meta">
+              <span>✓ {{ problem.isSolved ? 'Solved' : 'Not Solved' }}</span>
+              <span>Attempts: {{ problem.attempts }}</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div *ngIf="selectedProblem" class="problem-detail">
+        <button class="btn-back" (click)="selectedProblem = null">← Back to Problems</button>
+        <h2>{{ selectedProblem.title }}</h2>
+        <span [class]="'difficulty-badge ' + selectedProblem.difficulty">{{ selectedProblem.difficulty }}</span>
+        
+        <div class="problem-content">
+          <h3>Description</h3>
+          <p>{{ selectedProblem.description }}</p>
+          
+          <h3>Sample Input</h3>
+          <pre>{{ selectedProblem.sampleInput }}</pre>
+          
+          <h3>Sample Output</h3>
+          <pre>{{ selectedProblem.sampleOutput }}</pre>
+        </div>
+
+        <div class="code-editor">
+          <div class="editor-header">
+            <select [(ngModel)]="selectedLanguage">
+              <option value="javascript">JavaScript</option>
+              <option value="python">Python</option>
+              <option value="java">Java</option>
+              <option value="cpp">C++</option>
+            </select>
+            <button class="btn-primary" (click)="submitCode()">Submit Code</button>
+          </div>
+          <textarea [(ngModel)]="codeSubmission" placeholder="Write your code here..." rows="20"></textarea>
+        </div>
+      </div>
+    </div>
+
+    <!-- Notes Tab -->
+    <div *ngIf="activeTab === 'notes'" class="tab-content">
+      <h2>Study Notes</h2>
+      <div class="notes-grid">
+        <div *ngFor="let note of notes" class="note-card">
+          <h3>{{ note.title }}</h3>
+          <p>{{ note.subject }}</p>
+          <p class="meta">Uploaded by: {{ note.uploadedBy?.name }}</p>
+          <p class="meta">Downloads: {{ note.downloads }}</p>
+          <button class="btn-primary" (click)="downloadNote(note)">Download</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Assignments Tab -->
+    <div *ngIf="activeTab === 'assignments'" class="tab-content">
+      <h2>Assignments</h2>
+      <div class="table-container">
+        <table>
+          <thead>
+            <tr>
+              <th>Title</th>
+              <th>Subject</th>
+              <th>Due Date</th>
+              <th>Max Marks</th>
+              <th>Status</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let assignment of assignments">
+              <td>{{ assignment.title }}</td>
+              <td>{{ assignment.subject }}</td>
+              <td>{{ assignment.dueDate | date:'short' }}</td>
+              <td>{{ assignment.maxMarks }}</td>
+              <td>
+                <span [class]="assignment.isSubmitted ? 'badge-success' : 'badge-warning'">
+                  {{ assignment.isSubmitted ? 'Submitted' : 'Pending' }}
+                </span>
+              </td>
+              <td>
+                <button class="btn-primary" [disabled]="assignment.isSubmitted">
+                  Submit
+                </button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Leaderboard Tab -->
+    <div *ngIf="activeTab === 'leaderboard'" class="tab-content">
+      <h2>🏆 Leaderboard</h2>
+      <div class="table-container">
+        <table class="leaderboard-table">
+          <thead>
+            <tr>
+              <th>Rank</th>
+              <th>Student</th>
+              <th>Roll No</th>
+              <th>Tests</th>
+              <th>Avg Score</th>
+              <th>Problems Solved</th>
+              <th>Total Points</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let entry of leaderboard" [class.highlight]="entry.student.email === profile?.email">
+              <td class="rank">
+                <span *ngIf="entry.rank === 1">🥇</span>
+                <span *ngIf="entry.rank === 2">🥈</span>
+                <span *ngIf="entry.rank === 3">🥉</span>
+                <span *ngIf="entry.rank > 3">{{ entry.rank }}</span>
+              </td>
+              <td>{{ entry.student.name }}</td>
+              <td>{{ entry.student.rollNo }}</td>
+              <td>{{ entry.testsAttempted }}</td>
+              <td>{{ entry.averageScore }}%</td>
+              <td>{{ entry.codingProblemsSolved }}</td>
+              <td><strong>{{ entry.totalPoints }}</strong></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+

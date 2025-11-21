@@ -4,58 +4,89 @@ const bcrypt = require('bcryptjs');
 const userSchema = new mongoose.Schema({
   email: {
     type: String,
-    required: [true, 'Email is required'],
+    required: true,
     unique: true,
     lowercase: true,
-    trim: true,
-    match: [/^\S+@\S+\.\S+$/, 'Please provide a valid email']
+    trim: true
   },
   password: {
     type: String,
     required: function() {
-      // Password is only required if not using OAuth
-      return !this.googleId;
-    },
-    minlength: [8, 'Password must be at least 8 characters']
+      return !this.googleId; // Password required if not using OAuth
+    }
   },
   name: {
     type: String,
-    required: [true, 'Name is required'],
+    required: true,
     trim: true
   },
+  role: {
+    type: String,
+    enum: ['admin', 'faculty', 'student'],
+    default: 'student',
+    required: true
+  },
+  
+  // Student-specific fields
+  rollNo: {
+    type: String,
+    sparse: true, // Allows null/undefined, but must be unique if present
+    unique: true
+  },
+  batch: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'Batch'
+  },
+  college: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'College'
+  },
+  
+  // Faculty-specific fields
+  department: String,
+  designation: String,
+  qualification: String,
+  
+  // Common fields
+  profilePic: String,
+  phone: String,
+  address: String,
+  dateOfBirth: Date,
+  
+  // OAuth fields
   googleId: {
     type: String,
-    unique: true,
-    sparse: true // Allows null values to be non-unique
-  },
-  avatar: {
-    type: String,
-    default: null
+    sparse: true,
+    unique: true
   },
   authProvider: {
     type: String,
     enum: ['local', 'google'],
     default: 'local'
   },
-  resetToken: {
-    type: String,
-    default: null
+  
+  // Password reset
+  resetToken: String,
+  resetTokenExpires: Date,
+  
+  // Status
+  isActive: {
+    type: Boolean,
+    default: true
   },
-  resetTokenExpires: {
-    type: Date,
-    default: null
-  }
+  
+  // Timestamps
+  lastLogin: Date
 }, {
-  timestamps: true // Automatically adds createdAt and updatedAt fields
+  timestamps: true
 });
 
 // Hash password before saving
 userSchema.pre('save', async function(next) {
-  // Only hash the password if it has been modified (or is new)
-  if (!this.isModified('password')) {
+  if (!this.isModified('password') || !this.password) {
     return next();
   }
-
+  
   try {
     const salt = await bcrypt.genSalt(10);
     this.password = await bcrypt.hash(this.password, salt);
@@ -67,20 +98,19 @@ userSchema.pre('save', async function(next) {
 
 // Method to compare passwords
 userSchema.methods.comparePassword = async function(candidatePassword) {
+  if (!this.password) return false;
   return await bcrypt.compare(candidatePassword, this.password);
 };
 
-// Method to get user without password
+// Method to get user without sensitive data
 userSchema.methods.toJSON = function() {
   const user = this.toObject();
   delete user.password;
   delete user.resetToken;
   delete user.resetTokenExpires;
+  delete user.googleId;
   delete user.__v;
   return user;
 };
 
-const User = mongoose.model('User', userSchema);
-
-module.exports = User;
-
+module.exports = mongoose.model('User', userSchema);

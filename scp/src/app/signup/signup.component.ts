@@ -121,11 +121,31 @@ export class SignupComponent {
 
     this.loading.set(true);
 
-    this.authService.register(this.email(), this.password(), this.name()).subscribe({
+    const userData = {
+      email: this.email(),
+      password: this.password(),
+      name: this.name(),
+      role: 'student' // Default role for signup
+    };
+
+    this.authService.register(userData).subscribe({
       next: (response) => {
         this.loading.set(false);
-        if (response.success) {
-          this.router.navigate(['/']);
+        if (response.success && response.user) {
+          // Redirect based on user role
+          switch (response.user.role) {
+            case 'admin':
+              this.router.navigate(['/admin-dashboard']);
+              break;
+            case 'faculty':
+              this.router.navigate(['/faculty-dashboard']);
+              break;
+            case 'student':
+              this.router.navigate(['/student-dashboard']);
+              break;
+            default:
+              this.router.navigate(['/']);
+          }
         }
       },
       error: (err) => {
@@ -136,7 +156,8 @@ export class SignupComponent {
   }
 
   signInWithGoogle(): void {
-    this.authService.signInWithGoogle();
+    // Google OAuth implementation would go here
+    console.log('Google Sign-In clicked');
   }
 }
 

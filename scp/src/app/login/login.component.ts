@@ -29,8 +29,21 @@ export class LoginComponent {
     this.authService.login(this.email(), this.password()).subscribe({
       next: (response) => {
         this.loading.set(false);
-        if (response.success) {
-          this.router.navigate(['/']);
+        if (response.success && response.user) {
+          // Redirect based on user role
+          switch (response.user.role) {
+            case 'admin':
+              this.router.navigate(['/admin-dashboard']);
+              break;
+            case 'faculty':
+              this.router.navigate(['/faculty-dashboard']);
+              break;
+            case 'student':
+              this.router.navigate(['/student-dashboard']);
+              break;
+            default:
+              this.router.navigate(['/']);
+          }
         }
       },
       error: (err) => {
@@ -41,7 +54,8 @@ export class LoginComponent {
   }
 
   signInWithGoogle(): void {
-    this.authService.signInWithGoogle();
+    // Google OAuth implementation would go here
+    console.log('Google Sign-In clicked');
   }
 }
 

@@ -1,15 +1,21 @@
-import { Injectable, signal } from '@angular/core';
+import { Injectable } from '@angular/core';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
-import { Observable, tap } from 'rxjs';
-import { Router } from '@angular/router';
+import { Observable, BehaviorSubject } from 'rxjs';
+import { tap } from 'rxjs/operators';
 
-export interface User {
-  id: number;
+interface User {
+  _id: string;
   email: string;
   name: string;
+  role: 'admin' | 'faculty' | 'student';
+  rollNo?: string;
+  batch?: any;
+  college?: any;
+  profilePic?: string;
+  phone?: string;
 }
 
-export interface AuthResponse {
+interface AuthResponse {
   success: boolean;
   message: string;
   token?: string;
@@ -21,87 +27,103 @@ export interface AuthResponse {
 })
 export class AuthService {
   private apiUrl = 'http://127.0.0.1:3232/api/auth';
-  public currentUser = signal<User | null>(null);
-  public isAuthenticated = signal<boolean>(false);
+  private currentUserSubject = new BehaviorSubject<User | null>(null);
+  public currentUser$ = this.currentUserSubject.asObservable();
 
-  constructor(private http: HttpClient, private router: Router) {
-    this.checkAuth();
+  constructor(private http: HttpClient) {
+    this.loadUserFromStorage();
   }
 
-  register(email: string, password: string, name: string): Observable<AuthResponse> {
-    return this.http.post<AuthResponse>(`${this.apiUrl}/register`, { email, password, name })
-      .pipe(
-        tap(response => {
-          if (response.success && response.token) {
-            this.handleAuthSuccess(response.token, response.user!);
-          }
-        })
-      );
+  private loadUserFromStorage(): void {
+    const token = localStorage.getItem('token');
+    const user = localStorage.getItem('user');
+    if (token && user) {
+      this.currentUserSubject.next(JSON.parse(user));
+    }
+  }
+
+  register(userData: any): Observable<AuthResponse> {
+    return this.http.post<AuthResponse>(`${this.apiUrl}/register`, userData).pipe(
+      tap(response => {
+        if (response.success && response.token && response.user) {
+          this.setSession(response.token, response.user);
+        }
+      })
+    );
   }
 
   login(email: string, password: string): Observable<AuthResponse> {
-    return this.http.post<AuthResponse>(`${this.apiUrl}/login`, { email, password })
-      .pipe(
-        tap(response => {
-          if (response.success && response.token) {
-            this.handleAuthSuccess(response.token, response.user!);
-          }
-        })
-      );
+    return this.http.post<AuthResponse>(`${this.apiUrl}/login`, { email, password }).pipe(
+      tap(response => {
+        if (response.success && response.token && response.user) {
+          this.setSession(response.token, response.user);
+        }
+      })
+    );
   }
 
   logout(): void {
     localStorage.removeItem('token');
     localStorage.removeItem('user');
-    this.currentUser.set(null);
-    this.isAuthenticated.set(false);
-    this.router.navigate(['/login']);
+    this.currentUserSubject.next(null);
   }
 
-  private handleAuthSuccess(token: string, user: User): void {
+  getCurrentUser(): Observable<AuthResponse> {
+    return this.http.get<AuthResponse>(`${this.apiUrl}/me`, {
+      headers: this.getAuthHeaders()
+    }).pipe(
+      tap(response => {
+        if (response.success && response.user) {
+          localStorage.setItem('user', JSON.stringify(response.user));
+          this.currentUserSubject.next(response.user);
+        }
+      })
+    );
+  }
+
+  updateProfile(data: any): Observable<AuthResponse> {
+    return this.http.put<AuthResponse>(`${this.apiUrl}/update-profile`, data, {
+      headers: this.getAuthHeaders()
+    });
+  }
+
+  changePassword(currentPassword: string, newPassword: string): Observable<AuthResponse> {
+    return this.http.put<AuthResponse>(
+      `${this.apiUrl}/change-password`,
+      { currentPassword, newPassword },
+      { headers: this.getAuthHeaders() }
+    );
+  }
+
+  private setSession(token: string, user: User): void {
     localStorage.setItem('token', token);
     localStorage.setItem('user', JSON.stringify(user));
-    this.currentUser.set(user);
-    this.isAuthenticated.set(true);
+    this.currentUserSubject.next(user);
   }
 
-  private checkAuth(): void {
+  private getAuthHeaders(): HttpHeaders {
     const token = localStorage.getItem('token');
-    const userStr = localStorage.getItem('user');
-    
-    if (token && userStr) {
-      const user = JSON.parse(userStr);
-      this.currentUser.set(user);
-      this.isAuthenticated.set(true);
-    }
+    return new HttpHeaders({
+      'Authorization': `Bearer ${token}`,
+      'Content-Type': 'application/json'
+    });
+  }
+
+  isAuthenticated(): boolean {
+    return !!localStorage.getItem('token');
   }
 
   getToken(): string | null {
     return localStorage.getItem('token');
   }
 
-  private getAuthHeaders(): HttpHeaders {
-    const token = this.getToken();
-    return new HttpHeaders({
-      'Authorization': `Bearer ${token}`
-    });
+  getUser(): User | null {
+    const user = localStorage.getItem('user');
+    return user ? JSON.parse(user) : null;
   }
 
-  getCurrentUser(): Observable<any> {
-    return this.http.get(`${this.apiUrl}/me`, { headers: this.getAuthHeaders() });
-  }
-
-  // Google OAuth Sign-In
-  signInWithGoogle(): void {
-    window.location.href = 'http://127.0.0.1:3232/api/auth/google';
-  }
-
-  // Handle OAuth callback success
-  handleOAuthSuccess(token: string, user: User): void {
-    localStorage.setItem('token', token);
-    localStorage.setItem('user', JSON.stringify(user));
-    this.currentUser.set(user);
-    this.isAuthenticated.set(true);
+  hasRole(role: string): boolean {
+    const user = this.getUser();
+    return user?.role === role;
   }
 }
-

@@ -1,87 +1,57 @@
-require("dotenv").config();
-const express = require("express");
-const cors = require("cors");
-const session = require("express-session");
-const passport = require("./config/passport");
-const connectDB = require("./config/database");
-const { register, login, getCurrentUser, verifyToken } = require("./routes/auth");
-const { requestPasswordReset, verifyResetToken, resetPassword } = require("./routes/passwordReset");
-const googleAuthRoutes = require("./routes/googleAuth");
+require('dotenv').config();
+const express = require('express');
+const cors = require('cors');
+const connectDB = require('./config/database');
 
 const app = express();
 
-// Connect to MongoDB
+// Connect to database
 connectDB();
 
-// CORS configuration
+// Middleware
 app.use(cors({
-  origin: ['http://localhost:4321', 'http://127.0.0.1:4321'],
-  credentials: true,
-  methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
-  allowedHeaders: ['Content-Type', 'Authorization']
+  origin: [process.env.FRONTEND_URL || 'http://localhost:4321', 'http://127.0.0.1:4321'],
+  credentials: true
 }));
-
 app.use(express.json());
+app.use(express.urlencoded({ extended: true }));
 
-// Session configuration for OAuth
-app.use(session({
-  secret: process.env.SESSION_SECRET || 'your-session-secret',
-  resave: false,
-  saveUninitialized: false,
-  cookie: {
-    secure: process.env.NODE_ENV === 'production',
-    maxAge: 24 * 60 * 60 * 1000 // 24 hours
-  }
-}));
+// Routes
+app.use('/api/auth', require('./routes/auth'));
+app.use('/api/admin', require('./routes/admin'));
+app.use('/api/faculty', require('./routes/faculty'));
+app.use('/api/student', require('./routes/student'));
 
-// Initialize Passport
-app.use(passport.initialize());
-app.use(passport.session());
-
-app.get("/", (req, res) => {
-  res.send("Node.js API is running with MongoDB");
+// Health check
+app.get('/api/health', (req, res) => {
+  res.json({
+    success: true,
+    message: 'LMS Backend Server is running',
+    timestamp: new Date().toISOString()
+  });
 });
 
-// Test MongoDB endpoint
-app.get("/api/test-db", async (req, res) => {
-  try {
-    const mongoose = require('mongoose');
-    const dbStatus = mongoose.connection.readyState;
-    const statusMap = {
-      0: 'disconnected',
-      1: 'connected',
-      2: 'connecting',
-      3: 'disconnecting'
-    };
-
-    res.json({
-      success: true,
-      database: 'MongoDB',
-      status: statusMap[dbStatus],
-      message: "Database connection successful",
-    });
-  } catch (error) {
-    res.status(500).json({
-      success: false,
-      error: error.message,
-    });
-  }
+// Error handling middleware
+app.use((err, req, res, next) => {
+  console.error('Error:', err);
+  res.status(err.status || 500).json({
+    success: false,
+    message: err.message || 'Internal server error'
+  });
 });
 
-// Auth routes
-app.post("/api/auth/register", register);
-app.post("/api/auth/login", login);
-app.get("/api/auth/me", verifyToken, getCurrentUser);
+// 404 handler
+app.use((req, res) => {
+  res.status(404).json({
+    success: false,
+    message: 'Route not found'
+  });
+});
 
-// Password reset routes
-app.post("/api/auth/forgot-password", requestPasswordReset);
-app.get("/api/auth/verify-reset-token/:token", verifyResetToken);
-app.post("/api/auth/reset-password", resetPassword);
+const PORT = process.env.PORT || 3232;
 
-// Google OAuth routes
-app.use("/api/auth", googleAuthRoutes);
-
-const PORT = process.env.PORT || 3000;
 app.listen(PORT, () => {
-  console.log(`Server running on port ${PORT}`);
+  console.log(`🚀 Server running on http://localhost:${PORT}`);
+  console.log(`📡 API available at http://localhost:${PORT}/api`);
+  console.log(`🌍 Environment: ${process.env.NODE_ENV || 'development'}`);
 });

@@ -1,195 +1,242 @@
-const jwt = require("jsonwebtoken");
-const User = require("../models/User");
+const express = require('express');
+const router = express.Router();
+const User = require('../models/User');
+const { generateToken, protect } = require('../middleware/auth');
 
-// Middleware to verify JWT token
-const verifyToken = (req, res, next) => {
-  const token = req.headers["authorization"]?.split(" ")[1];
-  
-  if (!token) {
-    return res.status(401).json({ success: false, message: "No token provided" });
-  }
-
+// @route   POST /api/auth/register
+// @desc    Register a new user
+// @access  Public
+router.post('/register', async (req, res) => {
   try {
-    const decoded = jwt.verify(token, process.env.JWT_SECRET);
-    req.userId = decoded.id;
-    next();
-  } catch (error) {
-    return res.status(401).json({ success: false, message: "Invalid token" });
-  }
-};
+    const { email, password, name, role, rollNo, batch, college } = req.body;
 
-// Register endpoint
-const register = async (req, res) => {
-  const { email, password, name } = req.body;
-
-  // Validation
-  if (!email || !password || !name) {
-    return res.status(400).json({
-      success: false,
-      message: "Please provide email, password, and name",
-    });
-  }
-
-  // Strong password validation
-  if (password.length < 8) {
-    return res.status(400).json({
-      success: false,
-      message: "Password must be at least 8 characters",
-    });
-  }
-
-  const passwordRequirements = {
-    hasUpperCase: /[A-Z]/.test(password),
-    hasLowerCase: /[a-z]/.test(password),
-    hasNumber: /[0-9]/.test(password),
-    hasSpecialChar: /[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?]/.test(password)
-  };
-
-  const requirementsMet = Object.values(passwordRequirements).filter(Boolean).length;
-
-  if (requirementsMet < 3) {
-    return res.status(400).json({
-      success: false,
-      message: "Password must contain at least 3 of the following: uppercase letter, lowercase letter, number, special character",
-    });
-  }
-
-  try {
-    // Check if user already exists
-    const existingUser = await User.findOne({ email });
-
-    if (existingUser) {
+    // Validate required fields
+    if (!email || !password || !name) {
       return res.status(400).json({
         success: false,
-        message: "User with this email already exists",
+        message: 'Please provide email, password, and name'
       });
     }
 
-    // Create new user (password will be hashed automatically by pre-save hook)
-    const user = new User({
+    // Check if user already exists
+    const existingUser = await User.findOne({ email });
+    if (existingUser) {
+      return res.status(400).json({
+        success: false,
+        message: 'User with this email already exists'
+      });
+    }
+
+    // Password strength validation
+    const passwordRegex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&#])[A-Za-z\d@$!%*?&#]{8,}$/;
+    if (!passwordRegex.test(password)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Password must be at least 8 characters with uppercase, lowercase, number, and special character'
+      });
+    }
+
+    // Create user
+    const userData = {
       email,
       password,
-      name
-    });
+      name,
+      role: role || 'student',
+      authProvider: 'local'
+    };
 
-    await user.save();
+    // Add role-specific fields
+    if (userData.role === 'student') {
+      userData.rollNo = rollNo;
+      userData.batch = batch;
+      userData.college = college;
+    }
 
-    // Generate JWT token
-    const token = jwt.sign(
-      { id: user._id, email: user.email },
-      process.env.JWT_SECRET,
-      { expiresIn: "7d" }
-    );
+    const user = await User.create(userData);
+
+    // Generate token
+    const token = generateToken(user._id);
 
     res.status(201).json({
       success: true,
-      message: "User registered successfully",
+      message: 'User registered successfully',
       token,
-      user: {
-        id: user._id,
-        email: user.email,
-        name: user.name,
-      },
+      user: user.toJSON()
     });
   } catch (error) {
-    console.error("Registration error:", error);
+    console.error('Registration error:', error);
     res.status(500).json({
       success: false,
-      message: "Error registering user",
-      error: error.message,
+      message: 'Error registering user',
+      error: error.message
     });
   }
-};
+});
 
-// Login endpoint
-const login = async (req, res) => {
-  const { email, password } = req.body;
-
-  // Validation
-  if (!email || !password) {
-    return res.status(400).json({
-      success: false,
-      message: "Please provide email and password",
-    });
-  }
-
+// @route   POST /api/auth/login
+// @desc    Login user
+// @access  Public
+router.post('/login', async (req, res) => {
   try {
-    // Find user and include password field
+    const { email, password } = req.body;
+
+    // Validate fields
+    if (!email || !password) {
+      return res.status(400).json({
+        success: false,
+        message: 'Please provide email and password'
+      });
+    }
+
+    // Find user and include password
     const user = await User.findOne({ email }).select('+password');
 
     if (!user) {
       return res.status(401).json({
         success: false,
-        message: "Invalid email or password",
+        message: 'Invalid credentials'
       });
     }
 
-    // Check password using the model method
-    const isPasswordValid = await user.comparePassword(password);
-
-    if (!isPasswordValid) {
+    // Check if user is active
+    if (!user.isActive) {
       return res.status(401).json({
         success: false,
-        message: "Invalid email or password",
+        message: 'Account is inactive. Please contact administrator.'
       });
     }
 
-    // Generate JWT token
-    const token = jwt.sign(
-      { id: user._id, email: user.email },
-      process.env.JWT_SECRET,
-      { expiresIn: "7d" }
+    // Check password
+    const isMatch = await user.comparePassword(password);
+
+    if (!isMatch) {
+      return res.status(401).json({
+        success: false,
+        message: 'Invalid credentials'
+      });
+    }
+
+    // Update last login
+    user.lastLogin = new Date();
+    await user.save();
+
+    // Generate token
+    const token = generateToken(user._id);
+
+    res.json({
+      success: true,
+      message: 'Login successful',
+      token,
+      user: user.toJSON()
+    });
+  } catch (error) {
+    console.error('Login error:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Error logging in',
+      error: error.message
+    });
+  }
+});
+
+// @route   GET /api/auth/me
+// @desc    Get current user
+// @access  Private
+router.get('/me', protect, async (req, res) => {
+  try {
+    const user = await User.findById(req.user._id)
+      .populate('batch', 'name code')
+      .populate('college', 'name code');
+
+    res.json({
+      success: true,
+      user: user.toJSON()
+    });
+  } catch (error) {
+    res.status(500).json({
+      success: false,
+      message: 'Error fetching user data',
+      error: error.message
+    });
+  }
+});
+
+// @route   PUT /api/auth/update-profile
+// @desc    Update user profile
+// @access  Private
+router.put('/update-profile', protect, async (req, res) => {
+  try {
+    const { name, phone, address, dateOfBirth, profilePic } = req.body;
+
+    const user = await User.findByIdAndUpdate(
+      req.user._id,
+      { name, phone, address, dateOfBirth, profilePic },
+      { new: true, runValidators: true }
     );
 
     res.json({
       success: true,
-      message: "Login successful",
-      token,
-      user: {
-        id: user._id,
-        email: user.email,
-        name: user.name,
-      },
+      message: 'Profile updated successfully',
+      user: user.toJSON()
     });
   } catch (error) {
-    console.error("Login error:", error);
     res.status(500).json({
       success: false,
-      message: "Error logging in",
-      error: error.message,
+      message: 'Error updating profile',
+      error: error.message
     });
   }
-};
+});
 
-// Get current user endpoint
-const getCurrentUser = async (req, res) => {
+// @route   PUT /api/auth/change-password
+// @desc    Change password
+// @access  Private
+router.put('/change-password', protect, async (req, res) => {
   try {
-    const user = await User.findById(req.userId).select('-password');
+    const { currentPassword, newPassword } = req.body;
 
-    if (!user) {
-      return res.status(404).json({
+    if (!currentPassword || !newPassword) {
+      return res.status(400).json({
         success: false,
-        message: "User not found",
+        message: 'Please provide both current and new password'
       });
     }
 
+    const user = await User.findById(req.user._id).select('+password');
+
+    // Check current password
+    const isMatch = await user.comparePassword(currentPassword);
+    if (!isMatch) {
+      return res.status(401).json({
+        success: false,
+        message: 'Current password is incorrect'
+      });
+    }
+
+    // Validate new password
+    const passwordRegex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&#])[A-Za-z\d@$!%*?&#]{8,}$/;
+    if (!passwordRegex.test(newPassword)) {
+      return res.status(400).json({
+        success: false,
+        message: 'New password must be at least 8 characters with uppercase, lowercase, number, and special character'
+      });
+    }
+
+    // Update password
+    user.password = newPassword;
+    await user.save();
+
     res.json({
       success: true,
-      user: {
-        id: user._id,
-        email: user.email,
-        name: user.name,
-        createdAt: user.createdAt,
-      },
+      message: 'Password changed successfully'
     });
   } catch (error) {
-    console.error("Get user error:", error);
     res.status(500).json({
       success: false,
-      message: "Error fetching user",
-      error: error.message,
+      message: 'Error changing password',
+      error: error.message
     });
   }
-};
+});
 
-module.exports = { register, login, getCurrentUser, verifyToken };
+module.exports = router;
