@@ -1,12 +1,12 @@
 require("dotenv").config();
 const express = require("express");
 const cors = require("cors");
-const session = require("express-session");
-const passport = require("./config/passport");
+// const session = require("express-session");  // ⚠️ Commented out - not using OAuth for now
+// const passport = require("./config/passport");  // ⚠️ Commented out - not using OAuth for now
 const connectDB = require("./config/database");
 const { register, login, getCurrentUser, verifyToken } = require("./routes/auth");
 const { requestPasswordReset, verifyResetToken, resetPassword } = require("./routes/passwordReset");
-const googleAuthRoutes = require("./routes/googleAuth");
+// const googleAuthRoutes = require("./routes/googleAuth");  // ⚠️ Commented out - not using OAuth for now
 
 const app = express();
 
@@ -23,20 +23,20 @@ app.use(cors({
 
 app.use(express.json());
 
-// Session configuration for OAuth
-app.use(session({
-  secret: process.env.SESSION_SECRET || 'your-session-secret',
-  resave: false,
-  saveUninitialized: false,
-  cookie: {
-    secure: process.env.NODE_ENV === 'production',
-    maxAge: 24 * 60 * 60 * 1000 // 24 hours
-  }
-}));
+// ⚠️ Session configuration for OAuth - Commented out (not using OAuth for now)
+// app.use(session({
+//   secret: process.env.SESSION_SECRET || 'your-session-secret',
+//   resave: false,
+//   saveUninitialized: false,
+//   cookie: {
+//     secure: process.env.NODE_ENV === 'production',
+//     maxAge: 24 * 60 * 60 * 1000 // 24 hours
+//   }
+// }));
 
-// Initialize Passport
-app.use(passport.initialize());
-app.use(passport.session());
+// Initialize Passport - Commented out (not using OAuth for now)
+// app.use(passport.initialize());
+// app.use(passport.session());
 
 app.get("/", (req, res) => {
   res.send("Node.js API is running with MongoDB");
@@ -78,8 +78,8 @@ app.post("/api/auth/forgot-password", requestPasswordReset);
 app.get("/api/auth/verify-reset-token/:token", verifyResetToken);
 app.post("/api/auth/reset-password", resetPassword);
 
-// Google OAuth routes
-app.use("/api/auth", googleAuthRoutes);
+// Google OAuth routes - Commented out (not using OAuth for now)
+// app.use("/api/auth", googleAuthRoutes);
 
 const PORT = process.env.PORT || 3000;
 app.listen(PORT, () => {
