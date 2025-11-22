@@ -1,0 +1,163 @@
+<div class="dashboard-container">
+  <div class="header">
+    <div class="header-content">
+      <h1>Faculty Dashboard</h1>
+      <button class="btn-logout" (click)="logout()">Logout</button>
+    </div>
+  </div>
+
+  <div class="tabs">
+    <button [class.active]="activeTab === 'tests'" (click)="setActiveTab('tests')">Tests</button>
+    <button [class.active]="activeTab === 'assignments'" (click)="setActiveTab('assignments')">Assignments</button>
+    <button [class.active]="activeTab === 'notes'" (click)="setActiveTab('notes')">Notes</button>
+    <button [class.active]="activeTab === 'profile'" (click)="setActiveTab('profile')">Profile</button>
+  </div>
+
+  <div class="content">
+    <!-- Tests Tab -->
+    <div *ngIf="activeTab === 'tests'" class="tab-content">
+      <div class="section-header">
+        <h2>Manage Tests</h2>
+        <button class="btn-primary" (click)="openTestModal()">+ Create Test</button>
+      </div>
+      <div class="card-grid">
+        <div *ngFor="let test of tests" class="card">
+          <h3>{{ test.title }}</h3>
+          <p>{{ test.subject }}</p>
+          <p class="meta">Scheduled: {{ test.scheduledAt | date:'short' }}</p>
+          <p class="meta">Duration: {{ test.duration }} mins | Marks: {{ test.totalMarks }}</p>
+          <div class="card-actions">
+            <button class="btn-delete" (click)="deleteTest(test._id)">Delete</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Assignments Tab -->
+    <div *ngIf="activeTab === 'assignments'" class="tab-content">
+      <div class="section-header">
+        <h2>Manage Assignments</h2>
+        <button class="btn-primary" (click)="openAssignmentModal()">+ Create Assignment</button>
+      </div>
+      <div class="card-grid">
+        <div *ngFor="let assignment of assignments" class="card">
+          <h3>{{ assignment.title }}</h3>
+          <p>{{ assignment.subject }}</p>
+          <p class="meta">Due: {{ assignment.dueDate | date:'short' }}</p>
+          <p class="meta">Max Marks: {{ assignment.maxMarks }}</p>
+          <div class="card-actions">
+            <button class="btn-delete" (click)="deleteAssignment(assignment._id)">Delete</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Notes Tab -->
+    <div *ngIf="activeTab === 'notes'" class="tab-content">
+      <div class="section-header">
+        <h2>Manage Notes</h2>
+        <button class="btn-primary" (click)="openNoteModal()">+ Upload Note</button>
+      </div>
+      <div class="card-grid">
+        <div *ngFor="let note of notes" class="card">
+          <h3>{{ note.title }}</h3>
+          <p>{{ note.subject }}</p>
+          <p class="meta">Downloads: {{ note.downloads }}</p>
+          <div class="card-actions">
+            <button class="btn-delete" (click)="deleteNote(note._id)">Delete</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Profile Tab -->
+    <div *ngIf="activeTab === 'profile' && profile" class="tab-content">
+      <h2>Faculty Profile</h2>
+      <div class="profile-info">
+        <p><strong>Name:</strong> {{ profile.name }}</p>
+        <p><strong>Email:</strong> {{ profile.email }}</p>
+        <p><strong>Department:</strong> {{ profile.department || 'N/A' }}</p>
+        <p><strong>Designation:</strong> {{ profile.designation || 'N/A' }}</p>
+        <div class="stats-grid">
+          <div class="stat-card">
+            <h3>{{ profile.stats?.tests || 0 }}</h3>
+            <p>Tests Created</p>
+          </div>
+          <div class="stat-card">
+            <h3>{{ profile.stats?.assignments || 0 }}</h3>
+            <p>Assignments</p>
+          </div>
+          <div class="stat-card">
+            <h3>{{ profile.stats?.notes || 0 }}</h3>
+            <p>Notes Uploaded</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Test Modal -->
+  <div class="modal" *ngIf="showTestModal" (click)="closeTestModal()">
+    <div class="modal-content" (click)="$event.stopPropagation()">
+      <h3>Create Test</h3>
+      <form>
+        <input type="text" [(ngModel)]="testForm.title" name="title" placeholder="Test Title" required />
+        <input type="text" [(ngModel)]="testForm.subject" name="subject" placeholder="Subject" required />
+        <select [(ngModel)]="testForm.batch" name="batch" required>
+          <option value="">Select Batch</option>
+          <option *ngFor="let batch of batches" [value]="batch._id">{{ batch.name }}</option>
+        </select>
+        <input type="number" [(ngModel)]="testForm.totalMarks" name="totalMarks" placeholder="Total Marks" required />
+        <input type="number" [(ngModel)]="testForm.duration" name="duration" placeholder="Duration (minutes)" required />
+        <input type="datetime-local" [(ngModel)]="testForm.scheduledAt" name="scheduledAt" required />
+        <div class="modal-actions">
+          <button type="button" class="btn-secondary" (click)="closeTestModal()">Cancel</button>
+          <button type="button" class="btn-primary" (click)="saveTest()">Save</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Assignment Modal -->
+  <div class="modal" *ngIf="showAssignmentModal" (click)="closeAssignmentModal()">
+    <div class="modal-content" (click)="$event.stopPropagation()">
+      <h3>Create Assignment</h3>
+      <form>
+        <input type="text" [(ngModel)]="assignmentForm.title" name="title" placeholder="Assignment Title" required />
+        <textarea [(ngModel)]="assignmentForm.description" name="description" placeholder="Description" rows="3" required></textarea>
+        <input type="text" [(ngModel)]="assignmentForm.subject" name="subject" placeholder="Subject" required />
+        <select [(ngModel)]="assignmentForm.batch" name="batch" required>
+          <option value="">Select Batch</option>
+          <option *ngFor="let batch of batches" [value]="batch._id">{{ batch.name }}</option>
+        </select>
+        <input type="number" [(ngModel)]="assignmentForm.maxMarks" name="maxMarks" placeholder="Max Marks" required />
+        <input type="datetime-local" [(ngModel)]="assignmentForm.dueDate" name="dueDate" required />
+        <div class="modal-actions">
+          <button type="button" class="btn-secondary" (click)="closeAssignmentModal()">Cancel</button>
+          <button type="button" class="btn-primary" (click)="saveAssignment()">Save</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Note Modal -->
+  <div class="modal" *ngIf="showNoteModal" (click)="closeNoteModal()">
+    <div class="modal-content" (click)="$event.stopPropagation()">
+      <h3>Upload Note</h3>
+      <form>
+        <input type="text" [(ngModel)]="noteForm.title" name="title" placeholder="Note Title" required />
+        <input type="text" [(ngModel)]="noteForm.subject" name="subject" placeholder="Subject" required />
+        <select [(ngModel)]="noteForm.batch" name="batch" required>
+          <option value="">Select Batch</option>
+          <option *ngFor="let batch of batches" [value]="batch._id">{{ batch.name }}</option>
+        </select>
+        <input type="text" [(ngModel)]="noteForm.fileUrl" name="fileUrl" placeholder="File URL" required />
+        <div class="modal-actions">
+          <button type="button" class="btn-secondary" (click)="closeNoteModal()">Cancel</button>
+          <button type="button" class="btn-primary" (click)="saveNote()">Save</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
