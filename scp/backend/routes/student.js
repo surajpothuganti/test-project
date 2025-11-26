@@ -19,14 +19,20 @@ router.use(authorize('student'));
 // @route   GET /api/student/profile
 // @desc    Get student profile with details
 router.get('/profile', async (req, res) => {
+  console.log(`[Student API] Fetching profile for user: ${req.user._id}`);
   try {
     const student = await User.findById(req.user._id)
       .select('-password')
       .populate('batch', 'name code department semester')
       .populate('college', 'name code');
 
+    if (!student) {
+      console.error(`[Student API] User not found in DB: ${req.user._id}`);
+      return res.status(404).json({ success: false, message: 'Student not found' });
+    }
+
     // Get stats
-    const [testsAttempted, assignmentsSubmitted, codingProblemsolved] = await Promise.all([
+    const [testsAttempted, assignmentsSubmitted, codingProblemsSolved] = await Promise.all([
       TestResult.countDocuments({ student: req.user._id }),
       AssignmentSubmission.countDocuments({ student: req.user._id }),
       CodingSubmission.countDocuments({ student: req.user._id, status: 'accepted' })
@@ -51,6 +57,7 @@ router.get('/profile', async (req, res) => {
       }
     });
   } catch (error) {
+    console.error('[Student API] Error fetching profile:', error);
     res.status(500).json({
       success: false,
       message: 'Error fetching student profile',
@@ -64,9 +71,15 @@ router.get('/profile', async (req, res) => {
 // @route   GET /api/student/tests
 // @desc    Get all upcoming tests for student
 router.get('/tests', async (req, res) => {
+  console.log(`[Student API] Fetching tests for user: ${req.user._id}`);
   try {
     const student = await User.findById(req.user._id);
     
+    if (!student.batch) {
+        console.warn(`[Student API] Student ${req.user._id} has no batch assigned.`);
+        return res.json({ success: true, count: 0, data: [] });
+    }
+
     const tests = await Test.find({
       batch: student.batch,
       isPublished: true
@@ -94,6 +107,7 @@ router.get('/tests', async (req, res) => {
       data: testsWithAttempts
     });
   } catch (error) {
+    console.error('[Student API] Error fetching tests:', error);
     res.status(500).json({
       success: false,
       message: 'Error fetching tests',
@@ -109,6 +123,7 @@ router.get('/tests/:id', async (req, res) => {
     const test = await Test.findById(req.params.id);
 
     if (!test || !test.isPublished) {
+      console.warn(`[Student API] Test not found or not published: ${req.params.id}`);
       return res.status(404).json({
         success: false,
         message: 'Test not found'
@@ -120,6 +135,7 @@ router.get('/tests/:id', async (req, res) => {
       data: test
     });
   } catch (error) {
+    console.error(`[Student API] Error fetching test ${req.params.id}:`, error);
     res.status(500).json({
       success: false,
       message: 'Error fetching test',
@@ -131,6 +147,7 @@ router.get('/tests/:id', async (req, res) => {
 // @route   POST /api/student/tests/:id/start
 // @desc    Start a test attempt
 router.post('/tests/:id/start', async (req, res) => {
+  console.log(`[Student API] Starting test ${req.params.id} for user ${req.user._id}`);
   try {
     const test = await Test.findById(req.params.id);
 
@@ -148,6 +165,7 @@ router.post('/tests/:id/start', async (req, res) => {
     });
 
     if (attempts >= test.allowedAttempts) {
+      console.warn(`[Student API] Max attempts reached for test ${req.params.id} by user ${req.user._id}`);
       return res.status(400).json({
         success: false,
         message: 'Maximum attempts reached'
@@ -170,6 +188,7 @@ router.post('/tests/:id/start', async (req, res) => {
       data: testResult
     });
   } catch (error) {
+    console.error(`[Student API] Error starting test ${req.params.id}:`, error);
     res.status(500).json({
       success: false,
       message: 'Error starting test',
@@ -181,6 +200,7 @@ router.post('/tests/:id/start', async (req, res) => {
 // @route   PUT /api/student/test-results/:id/submit
 // @desc    Submit test answers
 router.put('/test-results/:id/submit', async (req, res) => {
+  console.log(`[Student API] Submitting test result ${req.params.id}`);
   try {
     const { answers } = req.body;
 
@@ -234,6 +254,7 @@ router.put('/test-results/:id/submit', async (req, res) => {
       data: testResult
     });
   } catch (error) {
+    console.error(`[Student API] Error submitting test result ${req.params.id}:`, error);
     res.status(500).json({
       success: false,
       message: 'Error submitting test',
@@ -256,6 +277,7 @@ router.get('/test-results', async (req, res) => {
       data: results
     });
   } catch (error) {
+    console.error('[Student API] Error fetching test results:', error);
     res.status(500).json({
       success: false,
       message: 'Error fetching test results',
@@ -269,9 +291,14 @@ router.get('/test-results', async (req, res) => {
 // @route   GET /api/student/assignments
 // @desc    Get all assignments for student
 router.get('/assignments', async (req, res) => {
+  console.log(`[Student API] Fetching assignments for user: ${req.user._id}`);
   try {
     const student = await User.findById(req.user._id);
     
+    if (!student.batch) {
+        return res.json({ success: true, count: 0, data: [] });
+    }
+
     const assignments = await Assignment.find({
       batch: student.batch,
       isPublished: true
@@ -299,6 +326,7 @@ router.get('/assignments', async (req, res) => {
       data: assignmentsWithStatus
     });
   } catch (error) {
+    console.error('[Student API] Error fetching assignments:', error);
     res.status(500).json({
       success: false,
       message: 'Error fetching assignments',
@@ -310,6 +338,7 @@ router.get('/assignments', async (req, res) => {
 // @route   POST /api/student/assignments/:id/submit
 // @desc    Submit an assignment
 router.post('/assignments/:id/submit', async (req, res) => {
+  console.log(`[Student API] Submitting assignment ${req.params.id}`);
   try {
     const { submissionText, attachments } = req.body;
 
@@ -348,6 +377,7 @@ router.post('/assignments/:id/submit', async (req, res) => {
       data: submission
     });
   } catch (error) {
+    console.error(`[Student API] Error submitting assignment ${req.params.id}:`, error);
     res.status(500).json({
       success: false,
       message: 'Error submitting assignment',
@@ -364,6 +394,10 @@ router.get('/notes', async (req, res) => {
   try {
     const student = await User.findById(req.user._id);
     
+    if (!student.batch) {
+        return res.json({ success: true, count: 0, data: [] });
+    }
+
     const notes = await Note.find({
       batch: student.batch,
       isPublished: true
@@ -377,6 +411,7 @@ router.get('/notes', async (req, res) => {
       data: notes
     });
   } catch (error) {
+    console.error('[Student API] Error fetching notes:', error);
     res.status(500).json({
       success: false,
       message: 'Error fetching notes',
@@ -408,6 +443,7 @@ router.put('/notes/:id/download', async (req, res) => {
       data: note
     });
   } catch (error) {
+    console.error(`[Student API] Error tracking download for note ${req.params.id}:`, error);
     res.status(500).json({
       success: false,
       message: 'Error tracking download',
@@ -458,6 +494,7 @@ router.get('/coding-problems', async (req, res) => {
       data: problemsWithStatus
     });
   } catch (error) {
+    console.error('[Student API] Error fetching coding problems:', error);
     res.status(500).json({
       success: false,
       message: 'Error fetching coding problems',
@@ -484,6 +521,7 @@ router.get('/coding-problems/:id', async (req, res) => {
       data: problem
     });
   } catch (error) {
+    console.error(`[Student API] Error fetching coding problem ${req.params.id}:`, error);
     res.status(500).json({
       success: false,
       message: 'Error fetching problem',
@@ -495,6 +533,7 @@ router.get('/coding-problems/:id', async (req, res) => {
 // @route   POST /api/student/coding-problems/:id/submit
 // @desc    Submit code for a problem
 router.post('/coding-problems/:id/submit', async (req, res) => {
+  console.log(`[Student API] Submitting code for problem ${req.params.id}`);
   try {
     const { code, language } = req.body;
 
@@ -537,6 +576,7 @@ router.post('/coding-problems/:id/submit', async (req, res) => {
       data: submission
     });
   } catch (error) {
+    console.error(`[Student API] Error submitting code for problem ${req.params.id}:`, error);
     res.status(500).json({
       success: false,
       message: 'Error submitting code',
@@ -550,9 +590,14 @@ router.post('/coding-problems/:id/submit', async (req, res) => {
 // @route   GET /api/student/leaderboard
 // @desc    Get leaderboard for student's batch
 router.get('/leaderboard', async (req, res) => {
+  console.log(`[Student API] Fetching leaderboard for user: ${req.user._id}`);
   try {
     const student = await User.findById(req.user._id);
     
+    if (!student.batch) {
+        return res.json({ success: true, data: [] });
+    }
+
     const students = await User.find({
       batch: student.batch,
       role: 'student',
@@ -596,6 +641,7 @@ router.get('/leaderboard', async (req, res) => {
       data: leaderboard
     });
   } catch (error) {
+    console.error('[Student API] Error fetching leaderboard:', error);
     res.status(500).json({
       success: false,
       message: 'Error fetching leaderboard',

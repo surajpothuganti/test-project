@@ -109,8 +109,10 @@ export class ApiService {
     return this.http.delete(`${this.baseUrl}/faculty/tests/${id}`, { headers: this.getHeaders() });
   }
 
-  getTestResults(testId: string): Observable<any> {
-    return this.http.get(`${this.baseUrl}/faculty/tests/${testId}/results`, { headers: this.getHeaders() });
+  getTestResults(testId?: string): Observable<any> {
+    if(testId)return this.http.get(`${this.baseUrl}/faculty/tests/${testId}/results`, { headers: this.getHeaders() });
+    else return this.http.get(`${this.baseUrl}/student/test-results`, { headers: this.getHeaders() });
+
   }
 
   getFacultyAssignments(): Observable<any> {
@@ -182,9 +184,9 @@ export class ApiService {
     return this.http.put(`${this.baseUrl}/student/test-results/${resultId}/submit`, { answers }, { headers: this.getHeaders() });
   }
 
-  getTestResults(): Observable<any> {
-    return this.http.get(`${this.baseUrl}/student/test-results`, { headers: this.getHeaders() });
-  }
+  // getTestResults(): Observable<any> {
+  //   return this.http.get(`${this.baseUrl}/student/test-results`, { headers: this.getHeaders() });
+  // }
 
   getStudentAssignments(): Observable<any> {
     return this.http.get(`${this.baseUrl}/student/assignments`, { headers: this.getHeaders() });

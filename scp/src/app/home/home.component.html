@@ -4,7 +4,7 @@
       <h1 class="logo">SCP App</h1>
       <div class="nav-actions">
         @if (authService.isAuthenticated()) {
-          <span class="user-name">Welcome, {{ authService.currentUser()?.name }}!</span>
+          <span class="user-name">Welcome, {{ (authService.currentUser | async)?.name }}!</span>
           <button class="btn-logout" (click)="logout()">Logout</button>
         } @else {
           <button class="btn-secondary" (click)="goToLogin()">Login</button>
@@ -19,21 +19,21 @@
       @if (authService.isAuthenticated()) {
         <h1 class="hero-title">Dashboard</h1>
         <p class="hero-subtitle">
-          You're logged in as <strong>{{ authService.currentUser()?.email }}</strong>
+          You're logged in as <strong>{{ (authService.currentUser | async)?.email }}</strong>
         </p>
         <div class="user-info-card">
           <h3>Your Account Information</h3>
           <div class="info-item">
             <span class="info-label">Name:</span>
-            <span class="info-value">{{ authService.currentUser()?.name }}</span>
+            <span class="info-value">{{ (authService.currentUser | async)?.name }}</span>
           </div>
           <div class="info-item">
             <span class="info-label">Email:</span>
-            <span class="info-value">{{ authService.currentUser()?.email }}</span>
+            <span class="info-value">{{ (authService.currentUser | async)?.email }}</span>
           </div>
           <div class="info-item">
             <span class="info-label">User ID:</span>
-            <span class="info-value">{{ authService.currentUser()?.id }}</span>
+            <span class="info-value">{{ (authService.currentUser | async)?._id }}</span>
           </div>
         </div>
       } @else {
