@@ -314,7 +314,7 @@ router.get('/notes', async (req, res) => {
     const notes = await Note.find({ uploadedBy: req.user._id })
       .populate('batch', 'name code')
       .sort('-createdAt');
-    
+    // console.log(notes);
     res.json({
       success: true,
       count: notes.length,

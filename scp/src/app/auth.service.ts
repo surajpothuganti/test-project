@@ -28,7 +28,7 @@ interface AuthResponse {
 export class AuthService {
   private apiUrl = 'http://127.0.0.1:3232/api/auth';
   private currentUserSubject = new BehaviorSubject<User | null>(null);
-  public currentUser$ = this.currentUserSubject.asObservable();
+  public currentUser = this.currentUserSubject.asObservable();
 
   constructor(private http: HttpClient) {
     this.loadUserFromStorage();
@@ -125,5 +125,23 @@ export class AuthService {
   hasRole(role: string): boolean {
     const user = this.getUser();
     return user?.role === role;
+  }
+
+  handleOAuthSuccess(token: string, user: any): void {
+    if (!token || !user) {
+      console.error('OAuth success missing token or user');
+      return;
+    }
+
+    // Store token (use same key as setSession)
+    localStorage.setItem('token', token);
+
+    // Store user also (consistent with other methods)
+    localStorage.setItem('user', JSON.stringify(user));
+
+    // Update current user via the subject so we can call next()
+    this.currentUserSubject.next(user);
+
+    console.log('OAuth login success');
   }
 }

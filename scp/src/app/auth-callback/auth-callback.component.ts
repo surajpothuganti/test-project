@@ -56,6 +56,7 @@ export class AuthCallbackComponent implements OnInit {
       const error = params['error'];
 
       if (error) {
+        console.error('OAuth Error:', error); // Log the specific error
         this.router.navigate(['/login'], { 
           queryParams: { error: 'Authentication failed. Please try again.' } 
         });
@@ -64,17 +65,24 @@ export class AuthCallbackComponent implements OnInit {
 
       if (token && userStr) {
         try {
-          const user = JSON.parse(decodeURIComponent(userStr));
+          // Ensure we handle potential double encoding or raw JSON strings
+          const decodedUserStr = decodeURIComponent(userStr);
+          const user = JSON.parse(decodedUserStr);
+          
           this.authService.handleOAuthSuccess(token, user);
-          this.router.navigate(['/']);
+          
+          // Use replaceUrl: true to prevent the user from navigating back to the callback URL with the token
+          this.router.navigate(['/'], { replaceUrl: true });
         } catch (e) {
           console.error('Error parsing user data:', e);
-          this.router.navigate(['/login']);
+          this.router.navigate(['/login'], { 
+             queryParams: { error: 'Invalid user data received.' }
+          });
         }
       } else {
+        console.warn('Missing token or user data in callback');
         this.router.navigate(['/login']);
       }
     });
   }
 }
-
