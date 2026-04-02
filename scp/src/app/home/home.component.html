@@ -1,0 +1,49 @@
+<div class="home-container">
+  <nav class="navbar">
+    <div class="nav-content">
+      <h1 class="logo">SCP App</h1>
+      <div class="nav-actions">
+        @if (authService.isAuthenticated()) {
+          <span class="user-name">Welcome, {{ authService.currentUser()?.name }}!</span>
+          <button class="btn-logout" (click)="logout()">Logout</button>
+        } @else {
+          <button class="btn-secondary" (click)="goToLogin()">Login</button>
+          <button class="btn-primary" (click)="goToSignup()">Sign Up</button>
+        }
+      </div>
+    </div>
+  </nav>
+
+  <main class="main-content">
+    <div class="hero">
+      @if (authService.isAuthenticated()) {
+        <h1 class="hero-title">Dashboard</h1>
+        <p class="hero-subtitle">
+          You're logged in as <strong>{{ authService.currentUser()?.email }}</strong>
+        </p>
+        <div class="user-info-card">
+          <h3>Your Account Information</h3>
+          <div class="info-item">
+            <span class="info-label">Name:</span>
+            <span class="info-value">{{ authService.currentUser()?.name }}</span>
+          </div>
+          <div class="info-item">
+            <span class="info-label">Email:</span>
+            <span class="info-value">{{ authService.currentUser()?.email }}</span>
+          </div>
+          <div class="info-item">
+            <span class="info-label">User ID:</span>
+            <span class="info-value">{{ authService.currentUser()?.id }}</span>
+          </div>
+        </div>
+      } @else {
+        <h1 class="hero-title">Welcome to SCP</h1>
+        <div class="hero-actions">
+          <button class="btn-primary-large" (click)="goToSignup()">Get Started</button>
+          <button class="btn-secondary-large" (click)="goToLogin()">Sign In</button>
+        </div>
+      }
+    </div>
+  </main>
+</div>
+
